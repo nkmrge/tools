@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF圧縮</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .card { display: grid; gap: 18px; }
+</style>
+</head>
+<body>
+  <div class="site-bar"><div class="site-bar-inner"><a href="../">← 制作ツール</a></div></div>
+
+  <main class="page narrow">
+    <h1>PDF圧縮</h1>
+    <p class="lead">
+      ファイルはアップロードされません。PC上で処理されます。<br>
+      「圧縮」を押してから15秒ほどで圧縮PDFがダウンロードできます。
+    </p>
+
+    <div class="card">
+      <div class="row">
+        <input type="file" id="file" accept="application/pdf">
+        <button id="compress" class="btn btn-primary" disabled>圧縮</button>
+      </div>
+      <progress id="prog" value="0" max="100"></progress>
+    </div>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

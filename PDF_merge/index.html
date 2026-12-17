@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF結合ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .dropzone { margin-bottom: 28px; }
+  .dropzone input { display: none; }
+
+  .file-list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .file-list-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .toolbar { display: flex; gap: 8px; align-items: center; }
+
+  .toolbar-btn, .file-rotate-all {
+    font: inherit; font-size: 12px;
+    padding: 4px 10px;
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 6px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .toolbar-btn:hover, .file-rotate-all:hover { background: var(--soft); border-color: #999; }
+
+  .file-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .file-card-header {
+    display: grid;
+    grid-template-columns: 32px 1fr auto auto;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    cursor: grab;
+    background: #fafafa;
+    border-bottom: 1px solid var(--line);
+  }
+  .file-card.dragging-card { opacity: .4; }
+  .file-card.drag-over { border-top: 2px solid var(--text); }
+
+  .file-index { font-size: 15px; font-weight: 700; color: var(--muted); text-align: center; }
+  .file-info { min-width: 0; }
+  .file-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta-line { font-size: 12px; color: var(--muted); }
+
+  .file-remove {
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; line-height: 1;
+    color: var(--muted);
+    background: transparent; border: none; border-radius: 6px;
+    cursor: pointer;
+  }
+  .file-remove:hover { color: var(--error); background: var(--soft); }
+
+  .page-grid {
+    padding: 16px 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 14px;
+  }
+  .page-thumb {
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    aspect-ratio: 1 / 1.3;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .page-thumb:hover { border-color: #999; }
+  .page-thumb canvas {
+    max-width: 90%; max-height: 90%;
+    transition: transform .3s ease;
+  }
+  .thumb-loading { font-size: 11px; color: var(--muted); }
+
+  .page-label {
+    position: absolute; top: 6px; left: 6px; z-index: 2;
+    font-size: 11px; color: var(--muted);
+    background: rgba(255,255,255,.9);
+    padding: 0 5px; border-radius: 3px;
+  }
+  .rotation-badge {
+    position: absolute; top: 6px; right: 6px; z-index: 2;
+    display: none;
+    font-size: 11px; color: #fff;
+    background: var(--text);
+    padding: 0 6px; border-radius: 3px;
+  }
+  .page-thumb.rotated .rotation-badge { display: block; }
+
+  .rotate-controls {
+    position: absolute; bottom: 6px; right: 6px; z-index: 2;
+    display: flex; gap: 4px;
+    opacity: 0; transition: opacity .15s;
+  }
+  .page-thumb:hover .rotate-controls,
+  .page-thumb.rotated .rotate-controls { opacity: 1; }
+  .rotate-btn {
+    width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; line-height: 1;
+    color: var(--text);
+    background: #fff;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .rotate-btn:hover { background: var(--soft); border-color: #999; }
+
+  .empty {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .actions {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    margin-top: 28px; padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .actions .status { margin-left: auto; }
+
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 1.5px solid var(--line);
+    border-top-color: var(--text);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 640px) {
+    .actions { flex-direction: column; align-items: stretch; }
+    .actions .status { margin-left: 0; text-align: center; }
+    .file-card-header { grid-template-columns: 24px 1fr auto; gap: 10px; }
+    .file-card-header .file-rotate-all { display: none; }
+    .page-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 12px 10px; }
+    .rotate-controls { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="site-bar"><div class="site-bar-inner"><a href="../">← 制作ツール</a></div></div>
+
+<main class="page">
+  <h1>PDF結合</h1>
+  <p class="lead">ブラウザで完結。外部にアップロードはしません。ファイルはドラッグで並べ替え、ページごとに回転できます。</p>
+
+  <div class="dropzone" id="dropzone">
+    <div class="dropzone-icon">+</div>
+    <div class="dropzone-text">PDFファイルをここにドロップ</div>
+    <div class="dropzone-hint">またはクリックして選択</div>
+    <input type="file" id="fileInput" accept="application/pdf" multiple>
+  </div>
+
+  <div class="file-list-header">
+    <span class="file-list-title">読み込み済み <span id="fileCount">0</span> 件</span>
+    <div class="toolbar" id="toolbar" style="display:none">
+      <button class="toolbar-btn" id="resetRotations">回転をリセット</button>
+    </div>
+  </div>
+
+  <div id="fileList">
+    <div class="empty">まだファイルがありません</div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="mergeBtn" disabled>結合してダウンロード</button>
+    <button class="btn" id="clearBtn">すべてクリア</button>
+    <div class="status" id="status">READY</div>
+  </div>
+</main>
+
+<script>
+  const { PDFDocument, degrees } = PDFLib;
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // Each file: { id, name, size, buffer, pages: [{rotation}] }
+  let files = [];
+  let dragSrcIndex = null;
+  let nextId = 0;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const mergeBtn = document.getElementById('mergeBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const resetBtn = document.getElementById('resetRotations');
+  const toolbar = document.getElementById('toolbar');
+  const status = document.getElementById('status');
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragging');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragging');
+    });
+  });
+  dropzone.addEventListener('drop', (e) => {
+    const dropped = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+    addFiles(dropped);
+  });
+  fileInput.addEventListener('change', (e) => {
+    addFiles(Array.from(e.target.files));
+    fileInput.value = '';
+  });
+
+  async function addFiles(newFiles) {
+    setStatus('<span class="spinner"></span>READING...');
+    for (const file of newFiles) {
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await PDFDocument.load(buffer, { ignoreEncryption: true });
+        const pageCount = pdf.getPageCount();
+        files.push({
+          id: nextId++,
+          name: file.name,
+          size: file.size,
+          buffer: buffer,
+          pages: Array.from({ length: pageCount }, () => ({ rotation: 0 }))
+        });
+      } catch (err) {
+        console.error('Failed to load:', file.name, err);
+      }
+    }
+    render();
+    renderThumbnails();
+    setStatus('READY');
+  }
+
+  function render() {
+    fileCount.textContent = files.length;
+    toolbar.style.display = files.length > 0 ? 'flex' : 'none';
+
+    if (files.length === 0) {
+      fileList.innerHTML = '<div class="empty">まだファイルがありません</div>';
+      mergeBtn.disabled = true;
+      return;
+    }
+
+    mergeBtn.disabled = false;
+    fileList.innerHTML = files.map((f, fi) => `
+      <div class="file-card" draggable="true" data-index="${fi}" data-id="${f.id}">
+        <div class="file-card-header">
+          <div class="file-index">${String(fi + 1).padStart(2, '0')}</div>
+          <div class="file-info">
+            <div class="file-name">${escapeHtml(f.name)}</div>
+            <div class="file-meta-line">${formatSize(f.size)} · ${f.pages.length} PAGES</div>
+          </div>
+          <button class="file-rotate-all" data-rotate-all="${fi}" title="このファイルの全ページを右90°回転">↻ 回転</button>
+          <button class="file-remove" data-remove="${fi}" title="削除">×</button>
+        </div>
+        <div class="page-grid" data-file-index="${fi}">
+          ${f.pages.map((p, pi) => `
+            <div class="page-thumb ${p.rotation !== 0 ? 'rotated' : ''}" data-file="${fi}" data-page="${pi}">
+              <div class="page-label">P.${pi + 1}</div>
+              <div class="rotation-badge">${p.rotation}°</div>
+              <div class="thumb-loading">LOADING</div>
+              <div class="rotate-controls">
+                <button class="rotate-btn" data-rotate="ccw" data-file="${fi}" data-page="${pi}" title="左90°">↺</button>
+                <button class="rotate-btn" data-rotate="cw" data-file="${fi}" data-page="${pi}" title="右90°">↻</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    attachEventHandlers();
+  }
+
+  function attachEventHandlers() {
+    fileList.querySelectorAll('.file-card').forEach(card => {
+      card.addEventListener('dragstart', handleDragStart);
+      card.addEventListener('dragover', handleDragOver);
+      card.addEventListener('drop', handleDrop);
+      card.addEventListener('dragend', handleDragEnd);
+      card.addEventListener('dragleave', handleDragLeave);
+    });
+
+    // Prevent inner controls from initiating card drag
+    fileList.querySelectorAll('.page-grid, .rotate-btn, .file-rotate-all, .file-remove').forEach(el => {
+      el.setAttribute('draggable', 'false');
+      el.addEventListener('dragstart', e => e.preventDefault());
+    });
+
+    fileList.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.dataset.remove);
+        files.splice(idx, 1);
+        render();
+        renderThumbnails();
+      });
+    });
+
+    fileList.querySelectorAll('[data-rotate-all]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.dataset.rotateAll);
+        files[idx].pages.forEach(p => {
+          p.rotation = (p.rotation + 90) % 360;
+        });
+        updateRotationDisplay(idx);
+      });
+    });
+
+    fileList.querySelectorAll('.rotate-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fi = parseInt(btn.dataset.file);
+        const pi = parseInt(btn.dataset.page);
+        const dir = btn.dataset.rotate;
+        const delta = dir === 'cw' ? 90 : -90;
+        files[fi].pages[pi].rotation = (files[fi].pages[pi].rotation + delta + 360) % 360;
+        updatePageRotation(fi, pi);
+      });
+    });
+  }
+
+  function updatePageRotation(fi, pi) {
+    const thumb = fileList.querySelector(`.page-thumb[data-file="${fi}"][data-page="${pi}"]`);
+    if (!thumb) return;
+    const rotation = files[fi].pages[pi].rotation;
+    const canvas = thumb.querySelector('canvas');
+    if (canvas) canvas.style.transform = `rotate(${rotation}deg)`;
+    thumb.querySelector('.rotation-badge').textContent = rotation + '°';
+    thumb.classList.toggle('rotated', rotation !== 0);
+  }
+
+  function updateRotationDisplay(fi) {
+    files[fi].pages.forEach((_, pi) => updatePageRotation(fi, pi));
+  }
+
+  // Render thumbnails using pdf.js
+  async function renderThumbnails() {
+    for (let fi = 0; fi < files.length; fi++) {
+      const file = files[fi];
+      const grid = fileList.querySelector(`.page-grid[data-file-index="${fi}"]`);
+      if (!grid) continue;
+      if (!grid.querySelector('.thumb-loading')) continue; // already rendered
+
+      try {
+        // pdf.js may detach the buffer, so clone it
+        const cloned = file.buffer.slice(0);
+        const pdf = await pdfjsLib.getDocument({ data: cloned }).promise;
+        for (let pi = 0; pi < file.pages.length; pi++) {
+          await renderThumbnail(pdf, fi, pi);
+        }
+      } catch (err) {
+        console.error('Thumbnail render failed for', file.name, err);
+      }
+    }
+  }
+
+  async function renderThumbnail(pdf, fi, pi) {
+    const thumb = fileList.querySelector(`.page-thumb[data-file="${fi}"][data-page="${pi}"]`);
+    if (!thumb) return;
+    const loading = thumb.querySelector('.thumb-loading');
+    try {
+      const page = await pdf.getPage(pi + 1);
+      const viewport = page.getViewport({ scale: 0.5 });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      canvas.style.transform = `rotate(${files[fi].pages[pi].rotation}deg)`;
+      if (loading) loading.remove();
+      const controls = thumb.querySelector('.rotate-controls');
+      thumb.insertBefore(canvas, controls);
+    } catch (err) {
+      if (loading) loading.textContent = 'ERROR';
+      console.error('Page render failed:', err);
+    }
+  }
+
+  function handleDragStart(e) {
+    if (e.target.closest('.page-grid') || e.target.closest('button')) {
+      e.preventDefault();
+      return;
+    }
+    dragSrcIndex = parseInt(this.dataset.index);
+    this.classList.add('dragging-card');
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDragOver(e) {
+    e.preventDefault();
+    this.classList.add('drag-over');
+    return false;
+  }
+
+  function handleDragLeave() {
+    this.classList.remove('drag-over');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const targetIndex = parseInt(this.dataset.index);
+    if (dragSrcIndex !== null && dragSrcIndex !== targetIndex) {
+      const moved = files.splice(dragSrcIndex, 1)[0];
+      files.splice(targetIndex, 0, moved);
+      render();
+      renderThumbnails();
+    }
+    return false;
+  }
+
+  function handleDragEnd() {
+    fileList.querySelectorAll('.file-card').forEach(c => {
+      c.classList.remove('dragging-card', 'drag-over');
+    });
+    dragSrcIndex = null;
+  }
+
+  mergeBtn.addEventListener('click', async () => {
+    if (files.length === 0) return;
+    mergeBtn.disabled = true;
+    setStatus('<span class="spinner"></span>MERGING...');
+
+    try {
+      const merged = await PDFDocument.create();
+      for (const f of files) {
+        const src = await PDFDocument.load(f.buffer, { ignoreEncryption: true });
+        const indices = src.getPageIndices();
+        const copied = await merged.copyPages(src, indices);
+        copied.forEach((page, idx) => {
+          const userRotation = f.pages[idx].rotation;
+          if (userRotation !== 0) {
+            const existing = page.getRotation().angle;
+            page.setRotation(degrees((existing + userRotation) % 360));
+          }
+          merged.addPage(page);
+        });
+      }
+      const bytes = await merged.save();
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `merged_${timestamp()}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      status.classList.add('success');
+      setStatus('✓ COMPLETE');
+      setTimeout(() => {
+        status.classList.remove('success');
+        setStatus('READY');
+      }, 3000);
+    } catch (err) {
+      console.error(err);
+      setStatus('ERROR — SEE CONSOLE');
+    } finally {
+      mergeBtn.disabled = false;
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    files = [];
+    render();
+    setStatus('READY');
+  });
+
+  resetBtn.addEventListener('click', () => {
+    files.forEach((f, fi) => {
+      f.pages.forEach(p => p.rotation = 0);
+      updateRotationDisplay(fi);
+    });
+  });
+
+  function setStatus(s) { status.innerHTML = s; }
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function timestamp() {
+    const d = new Date();
+    return d.getFullYear() +
+      String(d.getMonth() + 1).padStart(2, '0') +
+      String(d.getDate()).padStart(2, '0') + '_' +
+      String(d.getHours()).padStart(2, '0') +
+      String(d.getMinutes()).padStart(2, '0');
+  }
+</script>
+</body>
+</html>
