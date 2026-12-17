@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>請求金額の計算表</title>
+<meta name="claude:search" content="手取り額を入力すると、源泉徴収税（10.21%、100万円超の部分は20.42%）を足し戻した請求額と、その消費税抜きの価格を計算する計算表。入力欄と白地に大きな数字、手取り・源泉・消費税の内訳を示す帯グラフで構成される。源泉徴収の逆算ツール、グロスアップ計算機。">
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light;--bg:#fff;--card:#fff;--ink:#1a1a1a;--mute:#6b6b6b;--teal:#1a1a1a;--claret:#c0392b;--line:#e2e2e2;--pale:#f5f5f5}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.7 var(--font);overflow-x:clip}
+.band{padding-block:32px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.wrap{max-width:920px;margin:0 auto}
+h1{font-size:1.6rem;line-height:1.3;font-weight:700;margin:0 0 6px}
+h2{font-size:1.05rem;margin:0 0 12px;font-weight:700}
+p{margin:0 0 10px}
+.lead{color:var(--mute);max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,36px);margin-top:24px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px}
+label{display:block;font-weight:600;margin-bottom:8px}
+.inp{display:flex;align-items:center;border:1px solid #c9c9c9;border-radius:6px;background:#fff;padding-right:14px}
+.inp:focus-within{outline:2px solid var(--link);outline-offset:1px}
+#net{flex:1;border:0;background:transparent;color:var(--ink);font-family:inherit;font-weight:700;font-size:clamp(26px,4vw,34px);line-height:1.2;padding:12px 14px;min-height:60px;outline:none;text-align:right;font-variant-numeric:tabular-nums;width:100%}
+.yen{font-weight:700;font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid #c9c9c9;border-radius:6px;min-height:38px;padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+button:hover{background:var(--pale);border-color:#999}
+select{background:#fff}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:20px}
+.opts label{font-size:14px;margin-bottom:6px}
+.opts select{width:100%}
+.err{color:var(--claret);font-weight:600;min-height:1.6em;margin:8px 0 0}
+.figs{display:grid;gap:0}
+.fig{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.fig:first-child{padding-top:0}
+.fig .k{font-weight:600}
+.fig .s{grid-column:1/-1;color:var(--mute);font-size:14px}
+.fig .v{font-weight:700;font-size:clamp(24px,3.6vw,32px);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.fig.main .v{font-size:clamp(34px,6vw,52px);color:var(--teal);line-height:1.05}
+.fig.ex .v{color:var(--ink)}
+.copy{min-height:36px;padding:0 12px;font-size:14px;margin-left:10px;vertical-align:middle}
+.bars{margin-top:22px}
+.bar{display:flex;height:44px;border-radius:8px;overflow:hidden;margin:6px 0 4px}
+.bar div{display:flex;align-items:center;padding:0 10px;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden}
+.b-net{background:#1a1a1a}.b-wh{background:#9a9a9a}.b-ex{background:#1a1a1a}.b-ct{background:#9a9a9a}
+.bl{font-size:14px;color:var(--mute)}
+.check{margin-top:16px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.notes{border-top:1px solid var(--line)}
+.notes ol{margin:0;padding-left:1.3em;max-width:75ch}
+.notes li{margin-bottom:8px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 16px;font-variant-numeric:tabular-nums;overflow-x:auto}
+a{color:var(--link)}
+@media (prefers-reduced-motion:no-preference){.bar div{transition:width .25s}}
+</style>
+</head>
+<body>
+<div class="site-bar"><div class="site-bar-inner"><a href="../">← 制作ツール</a></div></div>
+<header class="band"><div class="wrap">
+<h1>請求金額の計算表</h1>
+<p class="lead">手取り額を入れると、源泉徴収税を足し戻した金額（A）と、A の消費税抜きの価格を出します。</p>
+
+<div class="grid">
+<section class="card" aria-labelledby="in-h">
+<h2 id="in-h">入力</h2>
+<label for="net">手取り額</label>
+<div class="inp"><input id="net" name="net" inputmode="numeric" autocomplete="off" value="100,000" aria-describedby="err"><span class="yen">円</span></div>
+<p class="err" id="err" role="alert"></p>
+<div class="chips" id="chips"></div>
+<div class="opts">
+<div><label for="rate">消費税率</label>
+<select id="rate"><option value="10">10%</option><option value="8">8%（軽減税率）</option></select></div>
+<div><label for="rnd">税抜価格の端数</label>
+<select id="rnd"><option value="round" selected>1円未満四捨五入(規定)</option><option value="floor">1円未満切り捨て</option><option value="ceil">1円未満切り上げ</option></select></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="out-h" aria-live="polite">
+<h2 id="out-h">結果</h2>
+<div class="figs">
+<div class="fig main"><span class="k">A：源泉徴収込みの金額</span><span><span class="v" id="vA">—</span><button class="copy" data-c="vA" type="button">コピー</button></span><span class="s">この金額から源泉徴収税を引くと手取り額になる</span></div>
+<div class="fig"><span class="k">源泉徴収税額</span><span><span class="v" id="vW">—</span><button class="copy" data-c="vW" type="button">コピー</button></span><span class="s" id="sW">A × 10.21%（1円未満切り捨て）</span></div>
+<div class="fig ex"><span class="k">A の消費税抜き価格</span><span><span class="v" id="vB">—</span><button class="copy" data-c="vB" type="button">コピー</button></span><span class="s" id="sB">A ÷ 1.10</span></div>
+<div class="fig"><span class="k">A に含まれる消費税</span><span><span class="v" id="vT">—</span><button class="copy" data-c="vT" type="button">コピー</button></span><span class="s">A − 消費税抜き価格</span></div>
+</div>
+<div class="bars">
+<div class="bl">A の内訳（源泉）</div>
+<div class="bar"><div class="b-net" id="bN">手取り</div><div class="b-wh" id="bW">源泉</div></div>
+<div class="bl">A の内訳（消費税）</div>
+<div class="bar"><div class="b-ex" id="bE">税抜</div><div class="b-ct" id="bC">消費税</div></div>
+</div>
+<p class="check" id="chk"></p>
+</section>
+</div>
+</div></header>
+
+<section class="band notes"><div class="wrap">
+<h2>計算のしかた</h2>
+<div class="formula">
+源泉徴収税額 ＝ A が100万円以下：A × 10.21%　／　100万円超：（A − 100万円）× 20.42% ＋ 102,100円（1円未満切り捨て）<br>
+A ＝ 「A − 源泉徴収税額 ＝ 手取り額」となる最小の整数（1円ずつ確かめて決める）<br>
+消費税抜き価格 ＝ A ÷ 1.10（8% のときは ÷ 1.08）、端数は上で選んだ方法
+</div>
+<ol>
+<li>税率は、個人に支払う原稿料・出演料・デザイン料などの報酬の源泉徴収税率（所得税10% ＋ 復興特別所得税0.21% ＝ 10.21%、同一人に1回に支払う金額が100万円を超える部分は20.42%）。出典：<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/gensen/2795.htm">国税庁 タックスアンサー No.2795</a>。</li>
+<li>この表は、ご依頼の手順どおり、源泉徴収込みの金額 A（消費税込み）に対して源泉徴収税を計算しています。国税庁の扱いでは、源泉徴収の対象は原則として消費税込みの金額ですが、請求書で報酬額と消費税額がはっきり分けてある場合は、税抜きの報酬額だけを対象にしてよいとされています（同上）。請求書で税抜額と消費税を分けて書く場合は、源泉の額が変わるので注意してください。</li>
+<li>端数の扱いによっては、手取り額が同じになる A が2通りあることがあります。この表は小さいほうを出し、もう一方も検算の行に示します。</li>
+</ol>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const yen=n=>n.toLocaleString('ja-JP')+' 円';
+const wh=a=>a<=1000000?Math.floor(a*1021/10000):102100+Math.floor((a-1000000)*2042/10000);
+const netOf=a=>a-wh(a);
+const gross=n=>{
+  let a=n<=897900?Math.floor(n*10000/8979):Math.floor((n-102100)*10000/7958);
+  a=Math.max(a-3,0);
+  while(netOf(a)<n)a++;
+  while(a>0&&netOf(a-1)>=n)a--;
+  return a;
+};
+const presets=[50000,100000,300000,500000,1000000];
+$('chips').innerHTML=presets.map(p=>`<button type="button" data-p="${p}">${p.toLocaleString('ja-JP')}円</button>`).join('');
+const parse=s=>{const t=s.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[,，\s円¥￥]/g,'');return /^\d+$/.test(t)?Number(t):NaN};
+const calc=()=>{
+  const n=parse($('net').value),r=Number($('rate').value),m=$('rnd').value;
+  const ids=['vA','vW','vB','vT'];
+  if(!$('net').value.trim()){$('err').textContent='';ids.forEach(i=>$(i).textContent='—');$('chk').textContent='';return}
+  if(isNaN(n)||n<1||n>1e12){$('err').textContent='1円以上の整数で入力してください';ids.forEach(i=>$(i).textContent='—');$('chk').textContent='';return}
+  $('err').textContent='';
+  const a=gross(n),w=wh(a),raw=a*100/(100+r),b=Math[m](raw),t=a-b;
+  $('vA').textContent=yen(a);$('vW').textContent=yen(w);$('vB').textContent=yen(b);$('vT').textContent=yen(t);
+  $('sW').textContent=a<=1000000?'A × 10.21%（1円未満切り捨て）':'（A − 100万円）× 20.42% ＋ 102,100円（1円未満切り捨て）';
+  $('sB').textContent=`A ÷ ${(1+r/100).toFixed(2)} ＝ ${raw.toLocaleString('ja-JP',{maximumFractionDigits:2})}`;
+  const pn=n/a*100,pe=b/a*100;
+  $('bN').style.width=pn+'%';$('bW').style.width=(100-pn)+'%';
+  $('bE').style.width=pe+'%';$('bC').style.width=(100-pe)+'%';
+  $('chk').textContent=`検算：${yen(a)} − 源泉 ${yen(w)} ＝ 手取り ${yen(a-w)}`+(netOf(a+1)===n?`（${yen(a+1)} でも手取りは同じ）`:'');
+};
+$('net').addEventListener('input',calc);
+$('net').addEventListener('blur',()=>{const n=parse($('net').value);if(!isNaN(n))$('net').value=n.toLocaleString('ja-JP')});
+$('rate').addEventListener('change',calc);
+$('rnd').addEventListener('change',calc);
+$('chips').addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(!p)return;$('net').value=Number(p.dataset.p).toLocaleString('ja-JP');$('net').dispatchEvent(new Event('input',{bubbles:true}))});
+document.addEventListener('click',async e=>{const c=e.target.closest('.copy');if(!c)return;const v=$(c.dataset.c).textContent.replace(/[^\d]/g,'');if(!v)return;try{await navigator.clipboard.writeText(v);c.textContent='コピーしました';setTimeout(()=>c.textContent='コピー',1500)}catch{c.textContent='コピーできません';setTimeout(()=>c.textContent='コピー',1500)}});
+try{const s=localStorage.getItem('seikyu-calc');if(s){const o=JSON.parse(s);if(o.net)$('net').value=o.net;if(o.rate)$('rate').value=o.rate;if(o.rnd&&o.v===2)$('rnd').value=o.rnd}}catch{}
+const save=()=>{try{localStorage.setItem('seikyu-calc',JSON.stringify({v:2,net:$('net').value,rate:$('rate').value,rnd:$('rnd').value}))}catch{}};
+['input','change'].forEach(x=>document.addEventListener(x,save));
+calc();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

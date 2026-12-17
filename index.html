@@ -2,126 +2,76 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>ツール集</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>制作ツール</title>
+<link rel="stylesheet" href="assets/common.css">
 <style>
-  /* ===== 配色・フォント ===== */
-  :root {
-    --accent:  #7ab8ff;   /* パステルブルー（ボタン） */
-    --accent-h:#519cff;   /* ホバー濃色        */
-    --text:    #1e1e1e;
-    --glass-bg:rgba(255,255,255,0.55); /* ガラス風カード */
-  }
-
-  /* 全体レイアウト：上寄せ & 中央揃え */
-  body {
+  .tool-list {
+    list-style: none;
     margin: 0;
-    font-family: "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-    background: linear-gradient(145deg,#eaf5ff 0%,#d5eaff 100%);
-    color: var(--text);
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .tool-list li { border-bottom: 1px solid var(--line); }
+  .tool-list a {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  /* コンテナ（半透明カード） */
-  .panel {
-    margin-top: 60px;                /* 上部に余白 → “ヘッダー寄り” */
-    padding: 40px 60px 50px;
-    border-radius: 18px;
-    background: var(--glass-bg);
-    box-shadow: 0 8px 24px rgba(0,0,0,.12);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    text-align: center;
-  }
-
-  h1 {
-    margin: 0 0 30px;
-    font-size: 1.9rem;
-    font-weight: 600;
-    letter-spacing: .02em;
-  }
-
-  /* ボタン共通 */
-  .tool-btn {
-    display: block;
-    width: 280px;
-    max-width: 90vw;
-    margin: 12px auto;
-    padding: 15px 24px;
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: #fff;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 4px;
+    color: var(--text);
     text-decoration: none;
-    background: var(--accent);
-    border: none;
-    border-radius: 12px;
-    box-shadow:
-      0 2px 4px rgba(0,0,0,.12),
-      0 6px 12px rgba(0,0,0,.08) inset;
-    transition: all .25s cubic-bezier(.4,.2,.3,1);
   }
-  .tool-btn:hover {
-    background: var(--accent-h);
-    transform: translateY(-1px);
-    box-shadow:
-      0 4px 8px rgba(0,0,0,.15),
-      0 6px 14px rgba(0,0,0,.1) inset;
-  }
-  .tool-btn:active {
-    transform: translateY(0);
-    box-shadow:
-      0 2px 6px rgba(0,0,0,.12) inset;
-  }
+  .tool-list a:hover { background: var(--soft); }
+  .tool-name { font-weight: 600; }
+  .tool-desc { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .tool-arrow { color: var(--muted); flex-shrink: 0; }
+  .tool-list a:hover .tool-arrow { color: var(--text); }
 </style>
 </head>
 <body>
 
-  <!-- 半透明カード内にタイトル＋ボタン -->
-  <div class="panel">
-    <h1>制作ツール</h1>
+<main class="page narrow">
+  <h1>制作ツール</h1>
+  <p class="lead">すべてブラウザ内で動きます。ファイルは外部にアップロードされません。</p>
 
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/kanpe-henkan"
-       target="_blank"
-       rel="noopener noreferrer">
-       カンペ見開き変換
-    </a>
+  <ul class="tool-list">
+    <li><a href="kanpe-henkan/" target="_blank" rel="noopener">
+      <span><span class="tool-name">カンペ見開き変換</span>
+        <span class="tool-desc">PDFカンペを短辺綴じ両面印刷用の見開きに並べ替え</span></span>
+      <span class="tool-arrow">→</span></a></li>
 
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/PDFcompress"
-       target="_blank"
-       rel="noopener noreferrer">
-       PDF圧縮ツール
-    </a>
+    <li><a href="PDFcompress/" target="_blank" rel="noopener">
+      <span><span class="tool-name">PDF圧縮ツール</span>
+        <span class="tool-desc">Ghostscriptで画像を軽くしてPDFを小さくする</span></span>
+      <span class="tool-arrow">→</span></a></li>
 
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/MDtoPDF"
-       target="_blank"
-       rel="noopener noreferrer">
-       マークダウン.md→PDF変換
-    </a>
+    <li><a href="MDtoPDF/" target="_blank" rel="noopener">
+      <span><span class="tool-name">マークダウン.md→PDF変換</span>
+        <span class="tool-desc">.mdファイルやテキストをA4のPDFにする</span></span>
+      <span class="tool-arrow">→</span></a></li>
 
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/PDF_merge"
-       target="_blank"
-       rel="noopener noreferrer">
-       PDF結合
-    </a>
+    <li><a href="PDF_merge/" target="_blank" rel="noopener">
+      <span><span class="tool-name">PDF結合</span>
+        <span class="tool-desc">複数のPDFを並べ替え・ページ回転して1つにまとめる</span></span>
+      <span class="tool-arrow">→</span></a></li>
 
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/image-to-PDF"
-       target="_blank"
-       rel="noopener noreferrer">
-       画像→PDF変換
-    </a>
-    <a class="tool-btn"
-       href="https://nkmrge.github.io/invoice_caliculate"
-       target="_blank"
-       rel="noopener noreferrer">
-       源泉徴収額計算
-    </a>
-  </div>
+    <li><a href="image-to-PDF/" target="_blank" rel="noopener">
+      <span><span class="tool-name">画像→PDF変換</span>
+        <span class="tool-desc">複数の画像を並べ替えて1つのPDFにする</span></span>
+      <span class="tool-arrow">→</span></a></li>
+
+    <li><a href="invoice_caliculate/" target="_blank" rel="noopener">
+      <span><span class="tool-name">源泉徴収額計算</span>
+        <span class="tool-desc">手取り額から源泉徴収込みの請求額と税抜価格を逆算</span></span>
+      <span class="tool-arrow">→</span></a></li>
+
+    <li><a href="https://nkmrge.github.io/kanji-checker/" target="_blank" rel="noopener">
+      <span><span class="tool-name">漢字チェッカー</span>
+        <span class="tool-desc">原稿の漢字を漢字表記辞典に照らして確認（パスワードが必要）</span></span>
+      <span class="tool-arrow">→</span></a></li>
+  </ul>
+</main>
 
 </body>
 </html>

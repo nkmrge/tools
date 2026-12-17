@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>マークダウン.md → PDF 変換ツール</title>
+
+  <!-- ライブラリ -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <link rel="stylesheet" href="../assets/common.css" />
+  <style>
+    /* ===== 操作部分 ===== */
+    body { padding-bottom: 64px; }
+    #controls { display: grid; gap: 14px; }
+    #controls .row label { color: var(--muted); font-size: 13px; }
+    #fontSizeInput { width: 5em; }
+    #dropZone { padding: 18px 16px; }
+    textarea {
+      width: 100%;
+      height: 200px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 12px;
+      resize: vertical;
+    }
+    .preview-label {
+      max-width: 960px;
+      margin: 0 auto 8px;
+      padding: 0 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* ===== プレビュー（PDFに出力される部分）=====
+       出力結果が変わらないよう、元の寸法・行間・ボックス計算を固定 */
+    #preview {
+      width: 190mm;
+      padding: 10px;
+      margin: 0 auto;
+      position: relative;
+      font-size: 10px;
+      font-family: "Yu Gothic", sans-serif;
+      line-height: normal;
+      color: #000;
+      background: #fff;
+    }
+    #preview, #preview * { box-sizing: content-box; }
+    #preview a { color: revert; }
+
+    #preview h1 {
+      text-align: center;
+      margin: 0;
+      padding-bottom: 10px;
+    }
+
+    #preview.no-guide::before {
+      display: none !important;
+    }
+
+    /* プレビュー枠（画面上のみ表示） */
+    @media screen {
+      #preview::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 190mm;
+        height: 100%;
+        border: 1px solid #ccc;
+        pointer-events: none;
+        z-index: 0;
+      }
+    }
+
+    /* PDF出力時には非表示に */
+    @media print {
+      .site-bar, .page, .preview-label { display: none; }
+      #preview::before {
+        display: none;
+      }
+      #preview {
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+      }
+    }
+
+    /* テーブル装飾 */
+    #preview table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+      font-size: 0.95em;
+      page-break-inside: avoid;
+    }
+
+    #preview thead tr {
+      background-color: #e0e0e0;
+      color: #000;
+    }
+
+    #preview th, #preview td {
+      border: 1px solid #bbb;
+      padding: 0.5em 0.75em;
+      text-align: left;
+    }
+
+    #preview tbody tr:nth-child(even) {
+      background-color: #f5f5f5;
+    }
+
+    /* 改ページ防止 */
+    #preview h1, #preview h2, #preview h3,
+    #preview p, #preview table, #preview ul, #preview ol, #preview blockquote {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="site-bar"><div class="site-bar-inner"><a href="../">← 制作ツール</a></div></div>
+
+  <main class="page">
+    <h1>マークダウン.md → PDF 変換ツール</h1>
+    <p class="lead">.mdファイルを読み込むか、テキストを直接入力すると下にプレビューが出ます。A4縦・ページ番号付きで保存します。</p>
+
+    <div id="controls" class="card">
+      <div class="row">
+        <input id="fileInput" type="file" accept=".md, text/markdown" />
+        <button id="download" class="btn btn-primary" disabled>PDF を保存</button>
+      </div>
+
+      <div class="row">
+        <label for="fontSizeInput">フォントサイズ(px)</label>
+        <input id="fontSizeInput" type="number" value="10" min="6" max="72" step="1" />
+
+        <label for="fontFamilySelect">フォント</label>
+        <select id="fontFamilySelect">
+          <option value="YuMincho, 'Hiragino Mincho Pro', serif">明朝</option>
+          <option value="YuGothic, 'Hiragino Kaku Gothic Pro', sans-serif" selected>ゴシック</option>
+        </select>
+      </div>
+
+      <div id="dropZone" class="dropzone">ここにマークダウン.mdファイルをドラッグ＆ドロップ</div>
+      <textarea id="markdownInput" placeholder="ここにマークダウンテキストを直接入力できます"></textarea>
+    </div>
+  </main>
+
+  <div class="preview-label">プレビュー（枠内がPDFになります）</div>
+  <div id="preview"></div>
+
+  <script>
+    const fileInput        = document.getElementById("fileInput");
+    const downloadBtn      = document.getElementById("download");
+    const preview          = document.getElementById("preview");
+    const dropZone         = document.getElementById("dropZone");
+    const markdownInput    = document.getElementById("markdownInput");
+    const fontSizeInput    = document.getElementById("fontSizeInput");
+    const fontFamilySelect = document.getElementById("fontFamilySelect");
+
+    let currentFilename = "document";
+
+    function applyStyles() {
+      preview.style.fontSize = `${fontSizeInput.value}px`;
+      preview.style.fontFamily = fontFamilySelect.value;
+    }
+
+    function renderMarkdown(mdText) {
+      preview.innerHTML = marked.parse(mdText);
+      applyStyles();
+      downloadBtn.disabled = false;
+    }
+
+    async function handleFile(file) {
+      if (!file || !file.name.match(/\.(md|markdown)$/i)) return;
+      currentFilename = file.name.replace(/\.[^/.]+$/, "");
+      const mdText = await file.text();
+      markdownInput.value = mdText;
+      renderMarkdown(mdText);
+    }
+
+    fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+
+    dropZone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    markdownInput.addEventListener("input", () => {
+      currentFilename = "document";
+      renderMarkdown(markdownInput.value);
+    });
+
+    fontSizeInput.addEventListener("input", applyStyles);
+    fontFamilySelect.addEventListener("change", applyStyles);
+
+    downloadBtn.addEventListener("click", () => {
+      applyStyles();
+      preview.classList.add("no-guide");
+
+    html2pdf()
+      .from(preview)
+      .set({
+        margin: [10, 10, 10, 20], // 上, 右, 下, 左（下20mmでフッター余白）
+        filename: `${currentFilename}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      })
+      .toPdf()
+      .get('pdf')
+      .then(pdf => {
+        const totalPages = pdf.internal.getNumberOfPages();
+        pdf.setFont("helvetica"); // ← フォント明示（文字化け対策）
+        for (let i = 1; i <= totalPages; i++) {
+          pdf.setPage(i);
+          pdf.setFontSize(9);
+          pdf.setTextColor(100);
+          pdf.text(`${i}`, 105, 287, { align: 'center' }); // ← ページ番号のみ表示、下からやや上
+        }
+      })
+      .save()
+      .finally(() => {
+        preview.classList.remove("no-guide");
+      });
+    });
+    
+  </script>
+</body>
+</html>
